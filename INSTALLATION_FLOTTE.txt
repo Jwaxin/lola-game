@@ -1,0 +1,9 @@
+LOLA GAME — LG-003 — LA FLOTTE MAUDITE
+Version locale de test, sans service externe.
+1. Installer Node.js (version 22 ou plus récente conseillée) sur le PC.
+2. Extraire entièrement le ZIP. Double-cliquer sur DEMARRER_LOLA.bat (Windows), ou lancer node serveur.cjs dans ce dossier.
+3. Connecter les deux téléphones au même Wi-Fi que le PC. Autoriser Node.js sur le réseau privé dans le pare-feu Windows si demandé.
+4. Repérer l'adresse IPv4 locale du PC avec ipconfig (par exemple 192.168.1.25). Ouvrir http://192.168.1.25:8080 sur chacun des téléphones, en remplaçant l'adresse par la vraie.
+5. Ouvrir La flotte maudite. Créer un salon sur un téléphone, saisir son code sur l'autre.
+6. Placer et confirmer les flottes, puis jouer. Ne pas fermer le serveur durant la partie.
+Les salons sont en mémoire : ils disparaissent au redémarrage ou après deux heures sans requête. Pas de compte ni d'inscription. Le serveur est prévu pour un réseau privé de confiance, pas pour une exposition directe sur Internet. GitHub Pages seul ne peut pas exécuter ce serveur. Pour une publication publique, prévoir un hébergement Node.js avec HTTPS et protections supplémentaires. Les deux autres jeux restent utilisables sans serveur.
