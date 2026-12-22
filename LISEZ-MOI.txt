@@ -1,0 +1,3 @@
+LOLA GAME — Portail avec mini-jeu 001
+
+Publier tous les fichiers ensemble en conservant les dossiers. Ouvrir index.html dans un navigateur. Morpion enchanté est disponible dans le catalogue et directement à jeux/001_morpion.html. Les quatre autres jeux sont encore des exemples non disponibles. Le répartiteur et le règlement sont inchangés. Modifier config.lola dans index.html pour ajouter le lien vers Lola.
