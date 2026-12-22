@@ -1,0 +1,1 @@
+Ouvrir index.html dans un navigateur. Publier tous les fichiers ensemble. Modifier config.lola et les liens des jeux dans index.html. Les quatre jeux sont des exemples non disponibles. Le répartiteur fonctionne localement. Les images doivent rester dans le même dossier.
