@@ -1,0 +1,106 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "flotteV2": {
+      "$code": {
+        ".validate": "$code.matches(/^[1-9][0-9]{5}$/)",
+        "lobby": {
+          ".read": "auth != null",
+          ".write": "auth != null && newData.exists() && ((!data.exists() && newData.child('host').val() == auth.uid && newData.child('guest').val() == '') || (data.exists() && data.child('guest').val() == '' && data.child('host').val() != auth.uid && newData.child('guest').val() == auth.uid && newData.child('host').val() == data.child('host').val() && newData.child('created').val() == data.child('created').val()))",
+          ".validate": "newData.hasChildren(['host','guest','created'])",
+          "host": {
+            ".validate": "newData.isString()"
+          },
+          "guest": {
+            ".validate": "newData.isString()"
+          },
+          "created": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "game": {
+          ".read": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid)",
+          ".write": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) && newData.exists() && ((!data.exists() && root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid && newData.child('pending').val() == '' && newData.child('winner').val() == -1 && newData.child('h0').val() == 0 && newData.child('h1').val() == 0 && newData.child('seq').val() == 0) || (data.exists() && data.child('winner').val() == -1 && data.child('pending').val() == '' && newData.child('pending').val() != '' && ((data.child('turn').val() == 0 && root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid) || (data.child('turn').val() == 1 && root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid)) && root.child('flotteV2').child($code).child('ready').child('0').val() == true && root.child('flotteV2').child($code).child('ready').child('1').val() == true && !root.child('flotteV2').child($code).child('results').child((data.child('turn').val() == 0 ? '0' : '1')).child(newData.child('pending').val()).exists() && newData.child('turn').val() == data.child('turn').val() && newData.child('winner').val() == data.child('winner').val() && newData.child('h0').val() == data.child('h0').val() && newData.child('h1').val() == data.child('h1').val() && newData.child('seq').val() == data.child('seq').val()) || (data.exists() && data.child('winner').val() == -1 && data.child('pending').val() != '' && root.child('flotteV2').child($code).child('results').child((data.child('turn').val() == 0 ? '0' : '1')).child(data.child('pending').val()).exists() && newData.child('pending').val() == '' && newData.child('seq').val() == data.child('seq').val() + 1 && newData.child('h0').val() == data.child('h0').val() + ((data.child('turn').val() == 0 && root.child('flotteV2').child($code).child('results').child((data.child('turn').val() == 0 ? '0' : '1')).child(data.child('pending').val()).child('hit').val() == true) ? 1 : 0) && newData.child('h1').val() == data.child('h1').val() + ((data.child('turn').val() == 1 && root.child('flotteV2').child($code).child('results').child((data.child('turn').val() == 0 ? '0' : '1')).child(data.child('pending').val()).child('hit').val() == true) ? 1 : 0) && ((newData.child('h0').val() == 12 && newData.child('winner').val() == 0 && newData.child('turn').val() == data.child('turn').val()) || (newData.child('h1').val() == 12 && newData.child('winner').val() == 1 && newData.child('turn').val() == data.child('turn').val()) || (newData.child('h0').val() < 12 && newData.child('h1').val() < 12 && newData.child('winner').val() == -1 && newData.child('turn').val() == 1 - data.child('turn').val()))))",
+          ".validate": "newData.hasChildren(['turn','pending','winner','h0','h1','seq'])",
+          "turn": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 1 && newData.val() % 1 == 0"
+          },
+          "pending": {
+            ".validate": "newData.isString() && (newData.val() == '' || newData.val().matches(/^(0|[1-9]|[1-5][0-9]|6[0-3])$/))"
+          },
+          "winner": {
+            ".validate": "newData.isNumber() && newData.val() >= -1 && newData.val() <= 1 && newData.val() % 1 == 0"
+          },
+          "h0": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12 && newData.val() % 1 == 0"
+          },
+          "h1": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 12 && newData.val() % 1 == 0"
+          },
+          "seq": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 128 && newData.val() % 1 == 0"
+          },
+          "$other": {
+            ".validate": false
+          }
+        },
+        "private": {
+          "$uid": {
+            ".read": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) && auth.uid == $uid",
+            ".write": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) && auth.uid == $uid && !data.exists() && newData.exists()",
+            ".validate": "newData.hasChildren(['fleet','cells'])",
+            "fleet": {
+              ".validate": "newData.isString() && newData.val().length <= 180"
+            },
+            "cells": {
+              "$cell": {
+                ".validate": "$cell.matches(/^(0|[1-9]|[1-5][0-9]|6[0-3])$/) && newData.isNumber() && newData.val() >= 1 && newData.val() <= 4 && newData.val() % 1 == 0"
+              }
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        },
+        "ready": {
+          ".read": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid)",
+          "$player": {
+            ".write": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) && (($player == '0' && root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid) || ($player == '1' && root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid)) && root.child('flotteV2').child($code).child('private').child(auth.uid).exists() && newData.val() == true",
+            ".validate": "newData.val() == true"
+          }
+        },
+        "results": {
+          ".read": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid)",
+          "$attacker": {
+            "$cell": {
+              ".write": "auth != null && (root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid || root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) && !data.exists() && newData.exists() && root.child('flotteV2').child($code).child('game').child('winner').val() == -1 && root.child('flotteV2').child($code).child('game').child('pending').val() == $cell && (($attacker == '0' && root.child('flotteV2').child($code).child('game').child('turn').val() == 0 && root.child('flotteV2').child($code).child('lobby').child('guest').val() == auth.uid) || ($attacker == '1' && root.child('flotteV2').child($code).child('game').child('turn').val() == 1 && root.child('flotteV2').child($code).child('lobby').child('host').val() == auth.uid))",
+              ".validate": "newData.hasChildren(['cell','hit','sunk','seq']) && $cell.matches(/^(0|[1-9]|[1-5][0-9]|6[0-3])$/) && (newData.child('cell').val() + '') == $cell && newData.child('seq').val() == root.child('flotteV2').child($code).child('game').child('seq').val() && newData.child('hit').val() == root.child('flotteV2').child($code).child('private').child(auth.uid).child('cells').child($cell).exists()",
+              "cell": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 63 && newData.val() % 1 == 0"
+              },
+              "hit": {
+                ".validate": "newData.isBoolean()"
+              },
+              "sunk": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 4 && newData.val() % 1 == 0"
+              },
+              "seq": {
+                ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 127 && newData.val() % 1 == 0"
+              },
+              "$other": {
+                ".validate": false
+              }
+            }
+          }
+        },
+        "$other": {
+          ".validate": false
+        }
+      }
+    }
+  }
+}

@@ -1,3 +1,9 @@
-LOLA GAME — Portail avec mini-jeu 001
+LOLA GAME — Portail Firebase V2
 
-Publier tous les fichiers ensemble en conservant les dossiers. Ouvrir index.html dans un navigateur. Morpion enchanté est disponible dans le catalogue et directement à jeux/001_morpion.html. Les quatre autres jeux sont encore des exemples non disponibles. Le répartiteur et le règlement sont inchangés. Modifier config.lola dans index.html pour ajouter le lien vers Lola.
+1. Firebase : Realtime Database > Règles. Copier tout firebase-rules.json et publier.
+2. Authentification anonyme activée.
+3. GitHub Pages : publier index.html, firebase-config.js, jeux/, les images et le PDF. Ne pas publier les règles ni ce guide si inutile.
+4. Ouvrir le portail HTTPS sur deux téléphones, créer/rejoindre un salon, placer les flottes et tester.
+5. En cas de auth/invalid-api-key, recopier la configuration Web exacte depuis Paramètres du projet > Vos applications dans firebase-config.js.
+
+Limites : connexion Internet requise. L’adversaire doit conserver le jeu ouvert pour traiter un tir. Les flottes privées sont séparées des données communes ; les résultats touché/manqué sont contrôlés par les règles. Le placement et le calcul des navires coulés reposent en partie sur le client : ce n’est pas un système anti-triche de compétition. Pas de suppression automatique des anciens salons ; supprimer les anciens codes dans flotteV2 via la console lorsque personne ne joue. Règles à valider dans Firebase avant usage public.
