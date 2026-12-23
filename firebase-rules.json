@@ -112,8 +112,8 @@
     "puissanceV1": {
       "$code": {
         ".read": "auth != null",
-        ".write": "auth != null && $code.matches(/^[1-9][0-9]{5}$/) && ((!data.exists() && newData.exists() && newData.child('host').val() == auth.uid && newData.child('guest').val() == '' && newData.child('first').val() == -1 && newData.child('created').val() == now) || (data.exists() && !newData.exists() && (data.child('host').val() == auth.uid || data.child('guest').val() == auth.uid)) || (data.exists() && newData.exists() && newData.child('host').val() == data.child('host').val() && newData.child('created').val() == data.child('created').val() && ((data.child('guest').val() == '' && auth.uid != data.child('host').val() && newData.child('guest').val() == auth.uid && now - data.child('created').val() < 1800000 && (newData.child('first').val() == 0 || newData.child('first').val() == 1)) || ((auth.uid == data.child('host').val() || auth.uid == data.child('guest').val()) && newData.child('guest').val() == data.child('guest').val() && newData.child('first').val() == data.child('first').val()))))",
-        ".validate": "newData.hasChildren(['host','guest','first','created'])",
+        ".write": "auth != null && $code.matches(/^[1-9][0-9]{5}$/) && ((!data.exists() && newData.exists() && newData.child('host').val() == auth.uid && newData.child('guest').val() == '' && newData.child('moves').val() == '' && newData.child('first').val() == -1 && newData.child('created').val() == now) || (data.exists() && !newData.exists() && (data.child('host').val() == auth.uid || data.child('guest').val() == auth.uid)) || (data.exists() && newData.exists() && newData.child('host').val() == data.child('host').val() && newData.child('created').val() == data.child('created').val() && ((data.child('guest').val() == '' && auth.uid != data.child('host').val() && newData.child('guest').val() == auth.uid && newData.child('moves').val() == '' && now - data.child('created').val() < 1800000 && (newData.child('first').val() == 0 || newData.child('first').val() == 1)) || ((auth.uid == data.child('host').val() || auth.uid == data.child('guest').val()) && newData.child('guest').val() == data.child('guest').val() && newData.child('first').val() == data.child('first').val() && data.child('guest').val() != '' && newData.child('moves').val().length == data.child('moves').val().length + 1 && newData.child('moves').val().beginsWith(data.child('moves').val()) && (((data.child('first').val() + data.child('moves').val().length) % 2 == 0 && auth.uid == data.child('host').val()) || ((data.child('first').val() + data.child('moves').val().length) % 2 == 1 && auth.uid == data.child('guest').val()))))))",
+        ".validate": "newData.hasChildren(['host','guest','first','created','moves'])",
         "host": {
           ".validate": "newData.isString()"
         },
@@ -128,6 +128,9 @@
         },
         "$other": {
           ".validate": false
+        },
+        "moves": {
+          ".validate": "newData.isString() && newData.val().matches(/^[0-6]*$/) && newData.val().length <= 42"
         }
       }
     }
