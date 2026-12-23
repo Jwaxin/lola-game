@@ -1,10 +1,10 @@
-/* Lola Game — salons v0.2 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.3 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
  async function connect(){if(!init)init=(async()=>{for(const n of ['app','auth','database'])await load('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js');await load('../firebase-config.js');if(!firebase.apps.length)firebase.initializeApp(window.LOLA_FIREBASE);const a=firebase.auth();await new Promise((ok,fail)=>{const off=a.onAuthStateChanged(()=>{off();ok()},fail)});if(!a.currentUser)await a.signInAnonymously();return {uid:a.currentUser.uid,db:firebase.database()}})();return init}
  const random=n=>{const a=new Uint32Array(1);const limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n};
- async function create(ns){const {uid,db}=await connect();for(let i=0;i<8;i++){const code=String(100000+random(900000)),ref=db.ref(ns+'/'+code);await ref.get();const r=await ref.transaction(v=>v===null?{host:uid,guest:'',first:-1,moves:'',created:firebase.database.ServerValue.TIMESTAMP}:undefined,undefined,false);if(r.committed)return {code,ref,uid}}throw Error('Impossible de créer un salon. Réessaie.')}
+ async function create(ns){const {uid,db}=await connect();for(let i=0;i<8;i++){const code=String(100000+random(900000)),ref=db.ref(ns+'/'+code);await ref.get();const r=await ref.transaction(v=>v===null?{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:firebase.database.ServerValue.TIMESTAMP}:undefined,undefined,false);if(r.committed)return {code,ref,uid}}throw Error('Impossible de créer un salon. Réessaie.')}
  async function join(ns,code){if(!/^[1-9][0-9]{5}$/.test(code))throw Error('Code à six chiffres invalide.');const {uid,db}=await connect(),ref=db.ref(ns+'/'+code),s=await ref.get();if(!s.exists())throw Error('Salon introuvable.');const first=random(2);const r=await ref.transaction(v=>{if(v===null)return null;if(v.host===uid||v.guest===uid)return v;if(v.guest!==''||Date.now()-v.created>=1800000)return;return {...v,guest:uid,first}},undefined,false);const v=r.snapshot.val();if(!r.committed||!v||(v.host!==uid&&v.guest!==uid))throw Error('Salon complet ou expiré.');return {code,ref,uid}}
- return {connect,create,join};
+ return {connect,create,join,random};
 })();
