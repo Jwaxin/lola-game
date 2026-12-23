@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.11 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.12 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -36,6 +36,7 @@ window.LolaSalons = (()=>{
  async function forget(room){if(room.ref.parent.key!=='puissanceV1'||typeof room.registryCreated!=='number')return;try{const ref=registryRef(room);await ref.get();await ref.transaction(v=>v===null||v.created===room.registryCreated?null:undefined,undefined,false)}catch(e){console.warn('Lola Game : retrait du registre impossible',e)}}
  async function registry(){const {uid,db}=await connect();return (await db.ref('registreSalonsV1/'+uid).get()).val()||{}}
  async function prune(ns){if(ns!=='puissanceV1')return;const {uid,db}=await connect(),now=await clock(db),base=db.ref('registreSalonsV1/'+uid+'/'+ns),snap=await base.get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(v&&v.created===old.created&&(v.host===uid||v.guest===uid)&&typeof v.lastSeen==='number'&&!expired(v,now))return;await c.ref.transaction(x=>x===null||(x.created===old.created&&x.role===old.role)?null:undefined,undefined,false)})().catch(e=>console.warn('Lola Game : reference non verifiee',c.key,e)))});await Promise.all(jobs)}
+ async function recoverable(ns){if(ns!=='puissanceV1')return [];const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
  async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
- return {expired,connect,create,join,random,resume,presence,remember,forget,registry,prune,close};
+ return {expired,connect,create,join,random,resume,presence,remember,forget,registry,prune,recoverable,close};
 })();
