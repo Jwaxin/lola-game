@@ -154,6 +154,26 @@
         "lastSeen"
       ],
       ".read": false
+    },
+    "registreSalonsV1": {
+      "$uid": {
+        ".read": "auth != null && auth.uid == $uid",
+        "puissanceV1": {
+          "$code": {
+            ".write": "auth != null && auth.uid == $uid && $code.matches(/^[1-9][0-9]{5}$/) && (!newData.exists() || (root.child('puissanceV1').child($code).exists() && newData.child('created').val() == root.child('puissanceV1').child($code).child('created').val() && ((newData.child('role').val() == 'host' && root.child('puissanceV1').child($code).child('host').val() == $uid) || (newData.child('role').val() == 'guest' && root.child('puissanceV1').child($code).child('guest').val() == $uid))))",
+            ".validate": "newData.hasChildren(['created','role'])",
+            "created": {
+              ".validate": "newData.isNumber() && newData.val() <= now"
+            },
+            "role": {
+              ".validate": "newData.val() == 'host' || newData.val() == 'guest'"
+            },
+            "$other": {
+              ".validate": false
+            }
+          }
+        }
+      }
     }
   }
 }
