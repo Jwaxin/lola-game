@@ -153,7 +153,7 @@
       ".indexOn": [
         "lastSeen"
       ],
-      ".read": "auth != null && query.orderByChild == 'lastSeen' && query.endAt != null && query.endAt <= now - 1800000 && query.limitToFirst == 30"
+      ".read": false
     }
   }
 }
