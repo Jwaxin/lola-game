@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.10 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.11 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -17,7 +17,7 @@ window.LolaSalons = (()=>{
   const code=String(100000+random(900000)),ref=db.ref('puissanceV1/'+code);
   if(code===q.a||code===q.b||(await ref.get()).exists())continue;
   const base='quotasPuissanceV1/'+uid;
-  try{await db.ref().update({['puissanceV1/'+code]:{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:stamp(),lastSeen:stamp(),p0:stamp(),p1:0},[base+'/'+slot]:code,[base+'/last']:stamp()});return {code,ref,uid}}catch(e){if(!/permission.denied/i.test(String(e.code)+' '+e.message))throw e;const latest=(await quota.get()).val()||{};if(latest.last!==q.last)continue; if((await ref.get()).exists())continue;throw Error('Création refusée par Firebase. Vérifie les règles réseau.');}
+  try{await db.ref().update({['puissanceV1/'+code]:{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:stamp(),lastSeen:stamp(),p0:stamp(),p1:0},[base+'/'+slot]:code,[base+'/last']:stamp()});return {code,ref,uid}}catch(e){if(!/permission.denied/i.test(String(e.code)+' '+e.message))throw e;const latest=(await quota.get()).val()||{};if(latest.last!==q.last)continue; if((await ref.get()).exists())continue;console.warn('Lola Game : création atomique refusée', {code, slot, a:q.a||null, b:q.b||null, erreur:e.code||e.message});throw Error('Création refusée par Firebase. Vérifie les règles réseau.');}
  }
  throw Error('Création simultanée ou code indisponible. Réessaie.');
  }
