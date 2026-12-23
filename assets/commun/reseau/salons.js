@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.1 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.2 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -12,8 +12,8 @@ window.LolaSalons = (()=>{
  async function resume(ns,code){const {uid,db}=await connect(),ref=db.ref(ns+'/'+code),s=await ref.get(),v=s.val();if(!v||(v.host!==uid&&v.guest!==uid)||await clock(db)-v.lastSeen>=1800000)throw Error('Salon fermé ou expiré.');return {code,ref,uid}}
  function presence(room,seat,onChange){const db=room.ref.root, conn=db.child('.info/connected'),offset=db.child('.info/serverTimeOffset'), key='p'+seat,pr=room.ref.child(key);let live=false,stop=false,delta=0,timer,epoch=0;
  const off=s=>{delta=s.val()||0};offset.on('value',off);
- async function beat(){if(stop||!live)return;try{await room.ref.transaction(v=>{if(!v||v[seat===0?'host':'guest']!==room.uid||Date.now()+delta-v.lastSeen>=1800000)return;return {...v,[key]:stamp(),lastSeen:stamp()}},undefined,false)}catch(e){if(!stop)onChange(false)}}
+ async function beat(){if(stop||!live)return;try{const r=await room.ref.transaction(v=>{if(!v||v[seat===0?'host':'guest']!==room.uid||Date.now()+delta-v.lastSeen>=1800000)return;return {...v,[key]:stamp(),lastSeen:stamp()}},undefined,false);if(!r.committed)throw Error('Présence non enregistrée');if(!stop&&live)onChange(true)}catch(e){if(!stop)onChange(false);throw e}}
  const listener=async s=>{const e=++epoch;live=s.val()===true;onChange(false);if(!live||stop)return;try{await pr.onDisconnect().set(0);if(stop||e!==epoch)return;await beat();if(!stop&&e===epoch)onChange(true)}catch(err){if(!stop)onChange(false)}};
- conn.on('value',listener);timer=setInterval(beat,20000);return {now:()=>Date.now()+delta,stop:()=>{stop=true;live=false;epoch++;clearInterval(timer);conn.off('value',listener);offset.off('value',off);pr.onDisconnect().cancel().catch(()=>{})}}}
+ conn.on('value',listener);timer=setInterval(()=>beat().catch(()=>{}),20000);return {now:()=>Date.now()+delta,stop:()=>{stop=true;live=false;epoch++;clearInterval(timer);conn.off('value',listener);offset.off('value',off);pr.onDisconnect().cancel().catch(()=>{})}}}
  return {connect,create,join,random,resume,presence};
 })();
