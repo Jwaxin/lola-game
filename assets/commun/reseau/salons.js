@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.17 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.18 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -52,7 +52,7 @@ window.LolaSalons = (()=>{
    for(const k of ['a','b'])if(q[k])codes.add(q[k]);
    for(const k of ['a','b','c','d','e'])if(g[k]?.ns===ns)codes.add(g[k].code);
    const list=[...codes].filter(c=>typeof c==='string'&&/^[1-9][0-9]{5}$/.test(c)).sort();
-   if(!list.length)return;
+   console.info('[Lola nettoyage 1753] candidats',list);if(!list.length)return;
    const offset=cleanupCursor%list.length;cleanupCursor=offset+cleanupBatch;
    const batch=[...list.slice(offset),...list.slice(0,offset)].slice(0,cleanupBatch);
    for(const code of batch){try{
@@ -60,12 +60,17 @@ window.LolaSalons = (()=>{
     const member=x=>x&&(x.host===uid||x.guest===uid);
     const same=x=>member(x)&&(!old||x.created===old.created);
     let gone=!v||!same(v);
+    console.info('[Lola nettoyage 1753] examen',code,{present:!!v,member:!!member(v),same:!!same(v),age:v?now-v.lastSeen:null,eligible:!!same(v)&&physicallyExpired(v,now)});
     if(!gone&&physicallyExpired(v,now)){
-     // Transaction : ne jamais effacer une nouvelle incarnation ni un salon redevenu actif.
-     const result=await ref.transaction(x=>same(x)&&x.created===v.created&&physicallyExpired(x,now)?null:undefined,undefined,false);
+     // Une valeur initiale null peut provenir du cache vide. Proposer null
+     // permet au serveur de comparer sa valeur et de relancer la transaction.
+     let calls=0;
+     const result=await ref.transaction(x=>{calls++;return x===null?null:same(x)&&x.created===v.created&&physicallyExpired(x,now)?null:undefined},undefined,false);
      gone=result.committed&&result.snapshot.val()===null;
+     console.info('[Lola nettoyage 1753] transaction',code,{calls,committed:result.committed,gone});
+     if(gone){gone=!(await ref.get()).exists();console.info('[Lola nettoyage 1753] verification',code,{gone});}
     }
-    if(gone&&old)await base.child(code).transaction(x=>x&&x.created===old.created&&x.role===old.role?null:undefined,undefined,false);
+    if(gone&&old){const r=await base.child(code).transaction(x=>x===null?null:x.created===old.created&&x.role===old.role?null:undefined,undefined,false);console.info('[Lola nettoyage 1753] registre',code,{committed:r.committed});}
     // Les références des salons expirés depuis moins de 30 min sont conservées.
    }catch(e){console.warn('Lola Game : nettoyage différé',code,e)}}
   })();cleanupPending=job;try{await job}finally{if(cleanupPending===job)cleanupPending=null}
