@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.14 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.15 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -45,7 +45,7 @@ window.LolaSalons = (()=>{
  async function resetConnections(ns){
   if(ns!=='puissanceV1')throw Error('Jeu non compatible avec la réinitialisation.');
   const {uid,db}=await connect();
-  if(!(await db.ref('.info/connected').get()).val())throw Error('Connexion réseau indisponible.');
+  await new Promise((resolve,reject)=>{const ref=db.ref('.info/connected');let timer;const cleanup=()=>{clearTimeout(timer);ref.off('value',listener)};const listener=s=>{if(s.val()===true){cleanup();resolve()}};timer=setTimeout(()=>{cleanup();reject(Error('Connexion réseau indisponible.'))},5000);ref.on('value',listener,e=>{cleanup();reject(e)})});
   const [reg,quota,global]=await Promise.all([db.ref('registreSalonsV1/'+uid+'/'+ns).get(),db.ref('quotasPuissanceV1/'+uid).get(),db.ref('quotasGlobauxV1/'+uid).get()]);
   const entries=reg.val()||{},q=quota.val()||{},g=global.val()||{};
   const codes=new Set(Object.keys(entries));for(const k of ['a','b'])if(q[k])codes.add(q[k]);for(const k of ['a','b','c','d','e'])if(g[k]?.ns===ns)codes.add(g[k].code);
