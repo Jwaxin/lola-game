@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.4 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.5 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -8,6 +8,7 @@ window.LolaSalons = (()=>{
  async function clock(db){const s=await db.ref('.info/serverTimeOffset').once('value');return Date.now()+(s.val()||0)}
  async function cleanup(ns,db){
  const now=await clock(db),cutoff=now-1805000;
+ console.info('Lola Game : avant recherche', JSON.stringify({ns,now,cutoff,local:Date.now(),offset:now-Date.now(),date:new Date(now).toISOString()}));
  const snap=await db.ref(ns).orderByChild('lastSeen').endAt(cutoff).limitToFirst(30).get();
  console.info('Lola Game : nettoyage', {now,cutoff,found:snap.numChildren()});
  const jobs=[];snap.forEach(c=>{jobs.push((async()=>{try{
