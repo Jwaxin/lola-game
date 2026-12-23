@@ -1,6 +1,8 @@
-/* Lola Game — salons v0.4.18 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.19 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
- let init;
+ let init, maintenanceLoad;
+ const maintenanceURL=new URL('nettoyage.js?v=1754',document.currentScript.src).href;
+ function maintenance(db){if(!maintenanceLoad)maintenanceLoad=load(maintenanceURL).catch(e=>{maintenanceLoad=null;throw e});return maintenanceLoad.then(()=>window.LolaNettoyage.run(db)).catch(e=>console.warn('[Lola maintenance] différée',e));}
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
  async function connect(){if(!init)init=(async()=>{for(const n of ['app','auth','database'])await load('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js');await load('../firebase-config.js');if(!firebase.apps.length)firebase.initializeApp(window.LOLA_FIREBASE);const a=firebase.auth();await new Promise((ok,fail)=>{const off=a.onAuthStateChanged(()=>{off();ok()},fail)});if(!a.currentUser)await a.signInAnonymously();return {uid:a.currentUser.uid,db:firebase.database()}})();return init}
  const random=n=>{const a=new Uint32Array(1);const limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n};
@@ -20,7 +22,7 @@ window.LolaSalons = (()=>{
   const global=(await db.ref(globalBase).get()).val()||{};let globalSlot=null;
   for(const key of ['a','b','c','d','e']){const entry=global[key];if(!entry){globalSlot=key;break}const v=(await db.ref(entry.ns+'/'+entry.code).get()).val();if(!v||v.host!==uid||expired(v,now)){globalSlot=key;break}}
   if(!globalSlot)throw Error('Tu as déjà cinq salons actifs dans Lola Game.');
-  try{await db.ref().update({['puissanceV1/'+code]:{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:stamp(),lastSeen:stamp(),p0:stamp(),p1:0},[base+'/'+slot]:code,[base+'/last']:stamp(),[globalBase+'/'+globalSlot]:{ns:'puissanceV1',code},[globalBase+'/last']:stamp()});return {code,ref,uid}}catch(e){if(!/permission.denied/i.test(String(e.code)+' '+e.message))throw e;const latest=(await quota.get()).val()||{};if(latest.last!==q.last||JSON.stringify((await db.ref(globalBase).get()).val()||{})!==JSON.stringify(global))continue; if((await ref.get()).exists())continue;console.warn('Lola Game : création atomique refusée', {code, slot, a:q.a||null, b:q.b||null, erreur:e.code||e.message});throw Error('Création refusée par Firebase. Vérifie les règles réseau.');}
+  try{await db.ref().update({['puissanceV1/'+code]:{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:stamp(),lastSeen:stamp(),p0:stamp(),p1:0},['indexNettoyageV1/puissanceV1/'+code]:stamp(),[base+'/'+slot]:code,[base+'/last']:stamp(),[globalBase+'/'+globalSlot]:{ns:'puissanceV1',code},[globalBase+'/last']:stamp()});return {code,ref,uid}}catch(e){if(!/permission.denied/i.test(String(e.code)+' '+e.message))throw e;const latest=(await quota.get()).val()||{};if(latest.last!==q.last||JSON.stringify((await db.ref(globalBase).get()).val()||{})!==JSON.stringify(global))continue; if((await ref.get()).exists())continue;console.warn('Lola Game : création atomique refusée', {code, slot, a:q.a||null, b:q.b||null, erreur:e.code||e.message});throw Error('Création refusée par Firebase. Vérifie les règles réseau.');}
  }
  throw Error('Création simultanée ou code indisponible. Réessaie.');
  }
@@ -75,8 +77,8 @@ window.LolaSalons = (()=>{
    }catch(e){console.warn('Lola Game : nettoyage différé',code,e)}}
   })();cleanupPending=job;try{await job}finally{if(cleanupPending===job)cleanupPending=null}
  }
- async function recoverable(ns){if(ns!=='puissanceV1')return [];void prune(ns).catch(e=>console.warn('Lola Game : nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
- async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
+ async function recoverable(ns){if(ns!=='puissanceV1')return [];void connect().then(({db})=>maintenance(db)).catch(e=>console.warn('[Lola maintenance]',e));void prune(ns).catch(e=>console.warn('Lola Game : nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
+ async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null,['indexNettoyageV1/'+ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
  // Réinitialisation limitée aux espaces explicitement pris en charge.
  async function resetConnections(ns){
   if(ns!=='puissanceV1')throw Error('Jeu non compatible avec la réinitialisation.');
@@ -94,5 +96,5 @@ window.LolaSalons = (()=>{
   }catch(e){result.failed.push({code,message:e.message});}}
   await prune(ns);return result;
  }
- return {expired,connect,create,join,random,resume,presence,remember,forget,registry,prune,recoverable,close,resetConnections};
+ return {expired,connect,maintenance,create,join,random,resume,presence,remember,forget,registry,prune,recoverable,close,resetConnections};
 })();
