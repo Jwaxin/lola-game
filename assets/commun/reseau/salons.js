@@ -1,4 +1,4 @@
-/* Lola Game — salons v0.4.13 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.14 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init;
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
@@ -41,5 +41,22 @@ window.LolaSalons = (()=>{
  async function prune(ns){if(ns!=='puissanceV1')return;const {uid,db}=await connect(),now=await clock(db),base=db.ref('registreSalonsV1/'+uid+'/'+ns),snap=await base.get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(v&&v.created===old.created&&(v.host===uid||v.guest===uid)&&typeof v.lastSeen==='number'&&!expired(v,now))return;await c.ref.transaction(x=>x===null||(x.created===old.created&&x.role===old.role)?null:undefined,undefined,false)})().catch(e=>console.warn('Lola Game : reference non verifiee',c.key,e)))});await Promise.all(jobs)}
  async function recoverable(ns){if(ns!=='puissanceV1')return [];const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
  async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
- return {expired,connect,create,join,random,resume,presence,remember,forget,registry,prune,recoverable,close};
+ // Réinitialisation limitée aux espaces explicitement pris en charge.
+ async function resetConnections(ns){
+  if(ns!=='puissanceV1')throw Error('Jeu non compatible avec la réinitialisation.');
+  const {uid,db}=await connect();
+  if(!(await db.ref('.info/connected').get()).val())throw Error('Connexion réseau indisponible.');
+  const [reg,quota,global]=await Promise.all([db.ref('registreSalonsV1/'+uid+'/'+ns).get(),db.ref('quotasPuissanceV1/'+uid).get(),db.ref('quotasGlobauxV1/'+uid).get()]);
+  const entries=reg.val()||{},q=quota.val()||{},g=global.val()||{};
+  const codes=new Set(Object.keys(entries));for(const k of ['a','b'])if(q[k])codes.add(q[k]);for(const k of ['a','b','c','d','e'])if(g[k]?.ns===ns)codes.add(g[k].code);
+  const result={closed:[],skipped:[],failed:[]};
+  for(const code of codes){try{
+   if(!/^[1-9][0-9]{5}$/.test(code))throw Error('Code invalide');
+   const ref=db.ref(ns+'/'+code),v=(await ref.get()).val();
+   if(!v||(v.host!==uid&&v.guest!==uid)||(entries[code]&&entries[code].created!==v.created)){result.skipped.push(code);continue;}
+   await close({uid,ref,code,registryCreated:v.created});result.closed.push(code);
+  }catch(e){result.failed.push({code,message:e.message});}}
+  await prune(ns);return result;
+ }
+ return {expired,connect,create,join,random,resume,presence,remember,forget,registry,prune,recoverable,close,resetConnections};
 })();
