@@ -1,6 +1,6 @@
 /* Lola Game — maintenance collective v1, namespaces explicitement migrés. */
 window.LolaNettoyage=(()=>{
- const age=1815000, margin=5000, batch=10, namespaces=['puissanceV1'];
+ const age=75000, margin=5000, batch=10, namespaces=['puissanceV1'];
  let pending=null,last=0; const cursors={};
  const eligible=(v,now)=>!!v&&['lastSeen','p0','p1'].every(k=>Number.isFinite(v[k])&&v[k]>=0&&now-v[k]>=age);
  // Suppression multi-chemins atomique : aucune lecture du registre d'autrui.
@@ -11,20 +11,20 @@ window.LolaNettoyage=(()=>{
   const changes={[ns+'/'+code]:null,['indexNettoyageV1/'+ns+'/'+code]:null};
   for(const uid of [current.host,current.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+code]=null;
   await db.ref().update(changes);
-  console.info('[Lola maintenance 17544] suppression atomique',code);
+  console.info('[Lola maintenance 17544test] suppression atomique',code);
   return true;
  }
  async function sweep(db,ns,now){
   const base=db.ref('indexNettoyageV1/'+ns), cursor=cursors[ns];
   let q=base.orderByValue().endAt(now-age-margin).limitToFirst(batch);
   if(cursor)q=q.startAfter(cursor.value,cursor.key);
-  console.info('[Lola maintenance 17544] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
+  console.info('[Lola maintenance 17544test] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
   const snap=await q.once('value'), entries=[];snap.forEach(c=>{entries.push({key:c.key,value:c.val()});});
   cursors[ns]=entries.length===batch?entries[entries.length-1]:null;
   for(const entry of entries){try{
    if(!/^[1-9][0-9]{5}$/.test(entry.key)||!Number.isFinite(entry.value))continue;
    const ref=db.ref(ns+'/'+entry.key),v=(await ref.get()).val();
-   console.info('[Lola maintenance 17544] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
+   console.info('[Lola maintenance 17544test] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
    if(v&&v.created===entry.value){
     if(!eligible(v,now))continue;
     await removeExpired(db,ns,entry.key,v,now);
@@ -36,6 +36,6 @@ window.LolaNettoyage=(()=>{
   }catch(e){console.warn('[Lola maintenance] candidat différé',ns,entry.key,e.code||e.message);}}
   console.info('[Lola maintenance] examinés',ns,entries.length);
  }
- function run(db){if(pending)return pending;if(Date.now()-last<60000)return Promise.resolve();last=Date.now();pending=(async()=>{const offset=(await db.ref('.info/serverTimeOffset').once('value')).val();if(!Number.isFinite(offset))throw Error('Décalage serveur indisponible');const now=Date.now()+offset;for(const ns of namespaces)await sweep(db,ns,now);})().finally(()=>{pending=null});return pending;}
+ function run(db){if(pending)return pending;if(Date.now()-last<10000)return Promise.resolve();last=Date.now();pending=(async()=>{const offset=(await db.ref('.info/serverTimeOffset').once('value')).val();if(!Number.isFinite(offset))throw Error('Décalage serveur indisponible');const now=Date.now()+offset;for(const ns of namespaces)await sweep(db,ns,now);})().finally(()=>{pending=null});return pending;}
  return {run,removeExpired};
 })();
