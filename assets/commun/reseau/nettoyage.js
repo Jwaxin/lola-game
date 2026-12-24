@@ -7,19 +7,19 @@ window.LolaNettoyage=(()=>{
   const base=db.ref('indexNettoyageV1/'+ns), cursor=cursors[ns];
   let q=base.orderByValue().endAt(now-age-margin).limitToFirst(batch);
   if(cursor)q=q.startAfter(cursor.value,cursor.key);
-  console.info('[Lola maintenance 17541] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
+  console.info('[Lola maintenance 17542] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
   const snap=await q.once('value'), entries=[];snap.forEach(c=>{entries.push({key:c.key,value:c.val()});});
   cursors[ns]=entries.length===batch?entries[entries.length-1]:null;
   for(const entry of entries){try{
    if(!/^[1-9][0-9]{5}$/.test(entry.key)||!Number.isFinite(entry.value))continue;
    const ref=db.ref(ns+'/'+entry.key),v=(await ref.get()).val();
-   console.info('[Lola maintenance 17541] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
+   console.info('[Lola maintenance 17542] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
    if(v&&v.created===entry.value){
     if(!eligible(v,now))continue;
     const keep=()=>{};ref.on('value',keep);
     try{
      const result=await ref.transaction(x=>x===null?null:x.created===entry.value&&eligible(x,now)?null:undefined,undefined,false);
-     console.info('[Lola maintenance 17541] transaction',entry.key,result.committed);
+     console.info('[Lola maintenance 17542] transaction',entry.key,result.committed);
      if(!result.committed||result.snapshot.exists()||(await ref.get()).exists())continue;
     }finally{ref.off('value',keep);}
    }

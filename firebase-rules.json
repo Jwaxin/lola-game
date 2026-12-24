@@ -270,7 +270,7 @@
         ".indexOn": [
           ".value"
         ],
-        ".read": "auth != null && query.orderByValue == true && query.limitToFirst != null && query.limitToFirst <= 10 && query.endAt != null && query.endAt <= now - 1815000",
+        ".read": "auth != null && query.limitToFirst != null && query.limitToFirst > 0 && query.limitToFirst <= 10",
         "$code": {
           ".read": "auth != null",
           ".write": "auth != null && $code.matches(/^[1-9][0-9]{5}$/) && ((newData.isNumber() && newData.val() == now && !root.child('puissanceV1').child($code).exists() && newData.parent().parent().parent().child('puissanceV1').child($code).child('created').val() == now && newData.parent().parent().parent().child('puissanceV1').child($code).child('host').val() == auth.uid) || (!newData.exists() && (!newData.parent().parent().parent().child('puissanceV1').child($code).exists() || newData.parent().parent().parent().child('puissanceV1').child($code).child('created').val() != data.val())))",
