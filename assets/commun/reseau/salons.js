@@ -1,7 +1,7 @@
-/* Lola Game — salons v0.4.21 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.22 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init, maintenanceLoad;
- const maintenanceURL=new URL('nettoyage.js?v=17544test',document.currentScript.src).href;
+ const maintenanceURL=new URL('nettoyage.js?v=17545test',document.currentScript.src).href;
  function maintenance(db){if(!maintenanceLoad)maintenanceLoad=load(maintenanceURL).catch(e=>{maintenanceLoad=null;throw e});return maintenanceLoad.then(()=>window.LolaNettoyage.run(db)).catch(e=>console.warn('[Lola maintenance] différée',e));}
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
  async function connect(){if(!init)init=(async()=>{for(const n of ['app','auth','database'])await load('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js');await load('../firebase-config.js');if(!firebase.apps.length)firebase.initializeApp(window.LOLA_FIREBASE);const a=firebase.auth();await new Promise((ok,fail)=>{const off=a.onAuthStateChanged(()=>{off();ok()},fail)});if(!a.currentUser)await a.signInAnonymously();return {uid:a.currentUser.uid,db:firebase.database()}})();return init}
@@ -92,21 +92,33 @@ window.LolaSalons = (()=>{
      if(missing.get(code))candidates[k]=code;
     }
     if(!Object.keys(candidates).length)continue;
-    const result=await ref.transaction(current=>{
-     if(!current)return;
-     const next={...current};let changed=false;
-     for(const [k,code] of Object.entries(candidates)){
-      const entry=current[k];if(global?(entry?.ns===ns&&entry?.code===code):entry===code){delete next[k];changed=true;}
-     }
-     if(!changed)return;
-     if(![...keys].some(k=>next[k]!=null))return null;
-     next.last=stamp();return next;
-    },undefined,false);
-    console.info('[Lola quotas 17544test]',name,{candidats:Object.keys(candidates),committed:result.committed});
+    // Garder un abonnement actif pour alimenter le cache des transactions.
+    let listener;
+    try {
+     await new Promise((resolve,reject)=>{
+      listener=()=>resolve();ref.on('value',listener,reject);
+     });
+     let calls=0,reason='';
+     const result=await ref.transaction(current=>{
+      calls++;
+      if(!current){reason='quota vide ou cache initial vide';return null;}
+      const next={...current};let changed=false;
+      for(const [k,code] of Object.entries(candidates)){
+       const entry=current[k];if(global?(entry?.ns===ns&&entry?.code===code):entry===code){delete next[k];changed=true;}
+      }
+      if(!changed){reason='references deja modifiees';return;}
+      reason='suppression proposee';
+      if(![...keys].some(k=>next[k]!=null))return null;
+      next.last=stamp();return next;
+     },undefined,false);
+     console.info('[Lola quotas 17545test]',name,{candidats:candidates,committed:result.committed,calls,reason,remaining:result.snapshot.val()});
+    } catch(e){console.warn('[Lola quotas 17545test] transaction refusee',name,e.code,e.message);}
+    finally{if(listener)ref.off('value',listener);}
+
    }
   })();quotaCleanupPending=job;try{await job}finally{if(quotaCleanupPending===job)quotaCleanupPending=null;}
  }
- async function recoverable(ns){if(ns!=='puissanceV1')return [];void (async()=>{const {db}=await connect();await maintenance(db);await prune(ns);await pruneQuotas(ns);})().catch(e=>console.warn('[Lola quotas 17544test] nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
+ async function recoverable(ns){if(ns!=='puissanceV1')return [];void (async()=>{const {db}=await connect();await maintenance(db);await prune(ns);await pruneQuotas(ns);})().catch(e=>console.warn('[Lola quotas 17545test] nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
  async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null,['indexNettoyageV1/'+ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
  // Réinitialisation limitée aux espaces explicitement pris en charge.
  async function resetConnections(ns){
