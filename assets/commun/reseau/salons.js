@@ -1,14 +1,14 @@
 /* Lola Game — salons v0.4.22 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init, maintenanceLoad;
- const maintenanceURL=new URL('nettoyage.js?v=17545test',document.currentScript.src).href;
+ const maintenanceURL=new URL('nettoyage.js?v=1760',document.currentScript.src).href;
  function maintenance(db){if(!maintenanceLoad)maintenanceLoad=load(maintenanceURL).catch(e=>{maintenanceLoad=null;throw e});return maintenanceLoad.then(()=>window.LolaNettoyage.run(db)).catch(e=>console.warn('[Lola maintenance] différée',e));}
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
  async function connect(){if(!init)init=(async()=>{for(const n of ['app','auth','database'])await load('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js');await load('../firebase-config.js');if(!firebase.apps.length)firebase.initializeApp(window.LOLA_FIREBASE);const a=firebase.auth();await new Promise((ok,fail)=>{const off=a.onAuthStateChanged(()=>{off();ok()},fail)});if(!a.currentUser)await a.signInAnonymously();return {uid:a.currentUser.uid,db:firebase.database()}})();return init}
  const random=n=>{const a=new Uint32Array(1);const limit=Math.floor(4294967296/n)*n;do{crypto.getRandomValues(a)}while(a[0]>=limit);return a[0]%n};
  const stamp=()=>firebase.database.ServerValue.TIMESTAMP;
  async function clock(db){const s=await db.ref('.info/serverTimeOffset').once('value');return Date.now()+(s.val()||0)}
- const expired=(v,now)=>!v||now-v.lastSeen>=75000||now-(v.p0||v.lastSeen)>=75000||(!!v.guest&&now-(v.p1||v.lastSeen)>=75000);
+ const expired=(v,now)=>!v||now-v.lastSeen>=1815000||now-(v.p0||v.lastSeen)>=1815000||(!!v.guest&&now-(v.p1||v.lastSeen)>=1815000);
  async function createLimited(uid,db){
  const quota=db.ref('quotasPuissanceV1/'+uid);
  for(let attempt=0;attempt<5;attempt++){
@@ -27,7 +27,7 @@ window.LolaSalons = (()=>{
  throw Error('Création simultanée ou code indisponible. Réessaie.');
  }
  async function create(ns){const {uid,db}=await connect();void prune(ns).catch(e=>console.warn('Lola Game : nettoyage différé',e));if(ns==='puissanceV1')return createLimited(uid,db);for(let i=0;i<8;i++){const code=String(100000+random(900000)),ref=db.ref(ns+'/'+code);await ref.get();const r=await ref.transaction(v=>v===null?{host:uid,guest:'',first:-1,moves:'',round:0,request:-1,created:stamp(),lastSeen:stamp(),p0:0,p1:0}:undefined,undefined,false);if(r.committed)return {code,ref,uid}}throw Error('Impossible de créer un salon. Réessaie.')}
- async function join(ns,code){if(!/^[1-9][0-9]{5}$/.test(code))throw Error('Code à six chiffres invalide.');const {uid,db}=await connect(),ref=db.ref(ns+'/'+code),s=await ref.get();if(!s.exists())throw Error('Salon introuvable.');const first=random(2),now=await clock(db);const r=await ref.transaction(v=>{if(v===null)return null;if(ns==='puissanceV1'&&expired(v,now))return;if(v.host===uid||v.guest===uid)return v;if(v.guest!==''||now-v.lastSeen>=(ns==='puissanceV1'?75000:1800000))return;return {...v,guest:uid,first,lastSeen:stamp(),...(ns==='puissanceV1'?{p1:stamp()}:{})}},undefined,false);const v=r.snapshot.val();if(!r.committed||!v||(v.host!==uid&&v.guest!==uid))throw Error('Salon complet ou expiré.');return {code,ref,uid}}
+ async function join(ns,code){if(!/^[1-9][0-9]{5}$/.test(code))throw Error('Code à six chiffres invalide.');const {uid,db}=await connect(),ref=db.ref(ns+'/'+code),s=await ref.get();if(!s.exists())throw Error('Salon introuvable.');const first=random(2),now=await clock(db);const r=await ref.transaction(v=>{if(v===null)return null;if(ns==='puissanceV1'&&expired(v,now))return;if(v.host===uid||v.guest===uid)return v;if(v.guest!==''||now-v.lastSeen>=(ns==='puissanceV1'?1815000:1800000))return;return {...v,guest:uid,first,lastSeen:stamp(),...(ns==='puissanceV1'?{p1:stamp()}:{})}},undefined,false);const v=r.snapshot.val();if(!r.committed||!v||(v.host!==uid&&v.guest!==uid))throw Error('Salon complet ou expiré.');return {code,ref,uid}}
  async function resume(ns,code){const {uid,db}=await connect(),ref=db.ref(ns+'/'+code),s=await ref.get(),v=s.val();if(!v||(v.host!==uid&&v.guest!==uid)||(ns==='puissanceV1'?expired(v,await clock(db)):await clock(db)-v.lastSeen>=1800000))throw Error('Salon fermé ou expiré.');return {code,ref,uid}}
  function presence(room,seat,onChange){const db=room.ref.root, conn=db.child('.info/connected'),offset=db.child('.info/serverTimeOffset'), key='p'+seat,pr=room.ref.child(key);let live=false,stop=false,delta=0,timer,epoch=0;
  const off=s=>{delta=s.val()||0};offset.on('value',off);
@@ -41,7 +41,7 @@ window.LolaSalons = (()=>{
  async function forget(room){if(room.ref.parent.key!=='puissanceV1'||typeof room.registryCreated!=='number')return;try{const ref=registryRef(room);await ref.get();await ref.transaction(v=>v===null||v.created===room.registryCreated?null:undefined,undefined,false)}catch(e){console.warn('Lola Game : retrait du registre impossible',e)}}
  async function registry(){const {uid,db}=await connect();return (await db.ref('registreSalonsV1/'+uid).get()).val()||{}}
  // Nettoyage opportuniste : aucune lecture globale, aucun changement de quota.
- const cleanupAge=75000, cleanupBatch=12;
+ const cleanupAge=1815000, cleanupBatch=12;
  const physicallyExpired=(v,now)=>!!v&&['lastSeen','p0','p1'].every(k=>Number.isFinite(v[k])&&v[k]>=0&&now-v[k]>=cleanupAge);
  let cleanupPending=null, cleanupCursor=0;
  async function prune(ns){
@@ -70,7 +70,7 @@ window.LolaSalons = (()=>{
 
     }
     if(gone&&old){const r=await base.child(code).transaction(x=>x===null?null:x.created===old.created&&x.role===old.role?null:undefined,undefined,false);console.info('[Lola nettoyage 1753] registre',code,{committed:r.committed});}
-    // Les références des salons expirés depuis moins de 75 s sont conservées.
+    // Les références des salons expirés depuis moins de 30 min 15 s sont conservées.
    }catch(e){console.warn('Lola Game : nettoyage différé',code,e)}}
   })();cleanupPending=job;try{await job}finally{if(cleanupPending===job)cleanupPending=null}
  }
@@ -111,14 +111,14 @@ window.LolaSalons = (()=>{
       if(![...keys].some(k=>next[k]!=null))return null;
       next.last=stamp();return next;
      },undefined,false);
-     console.info('[Lola quotas 17545test]',name,{candidats:candidates,committed:result.committed,calls,reason,remaining:result.snapshot.val()});
-    } catch(e){console.warn('[Lola quotas 17545test] transaction refusee',name,e.code,e.message);}
+     console.info('[Lola quotas 1760]',name,{candidats:candidates,committed:result.committed,calls,reason,remaining:result.snapshot.val()});
+    } catch(e){console.warn('[Lola quotas 1760] transaction refusee',name,e.code,e.message);}
     finally{if(listener)ref.off('value',listener);}
 
    }
   })();quotaCleanupPending=job;try{await job}finally{if(quotaCleanupPending===job)quotaCleanupPending=null;}
  }
- async function recoverable(ns){if(ns!=='puissanceV1')return [];void (async()=>{const {db}=await connect();await maintenance(db);await prune(ns);await pruneQuotas(ns);})().catch(e=>console.warn('[Lola quotas 17545test] nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
+ async function recoverable(ns){if(ns!=='puissanceV1')return [];void (async()=>{const {db}=await connect();await maintenance(db);await prune(ns);await pruneQuotas(ns);})().catch(e=>console.warn('[Lola quotas 1760] nettoyage différé',e));const {uid,db}=await connect(),now=await clock(db),snap=await db.ref('registreSalonsV1/'+uid+'/'+ns).get(),jobs=[];snap.forEach(c=>{jobs.push((async()=>{const old=c.val(),v=(await db.ref(ns+'/'+c.key).get()).val();if(!v||v.created!==old.created||expired(v,now)||(v.host!==uid&&v.guest!==uid))return null;const role=v.host===uid?'host':'guest';return {code:c.key,role,waiting:!v.guest,suspended:now-(v.p0||v.lastSeen)>=15000||!!v.guest&&now-(v.p1||v.lastSeen)>=15000,created:v.created}})())});return (await Promise.all(jobs)).filter(Boolean).sort((a,b)=>b.created-a.created)}
  async function close(room){const v=(await room.ref.get()).val();if(!v){await forget(room);return}if(v.host!==room.uid&&v.guest!==room.uid)throw Error('Salon non autorise');const ns=room.ref.parent.key;if(ns!=='puissanceV1'){await room.ref.remove();return}const changes={[ns+'/'+room.code]:null,['indexNettoyageV1/'+ns+'/'+room.code]:null};for(const uid of [v.host,v.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+room.code]=null;await room.ref.root.update(changes)}
  // Réinitialisation limitée aux espaces explicitement pris en charge.
  async function resetConnections(ns){
