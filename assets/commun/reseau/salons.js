@@ -1,7 +1,7 @@
-/* Lola Game — salons v0.4.19 : création et arrivée, SDK compat chargé à la demande. */
+/* Lola Game — salons v0.4.20 : création et arrivée, SDK compat chargé à la demande. */
 window.LolaSalons = (()=>{
  let init, maintenanceLoad;
- const maintenanceURL=new URL('nettoyage.js?v=17542',document.currentScript.src).href;
+ const maintenanceURL=new URL('nettoyage.js?v=17543',document.currentScript.src).href;
  function maintenance(db){if(!maintenanceLoad)maintenanceLoad=load(maintenanceURL).catch(e=>{maintenanceLoad=null;throw e});return maintenanceLoad.then(()=>window.LolaNettoyage.run(db)).catch(e=>console.warn('[Lola maintenance] différée',e));}
  const load=src=>new Promise((resolve,reject)=>{const s=document.createElement('script');s.src=src;s.onload=resolve;s.onerror=()=>reject(new Error('Chargement réseau impossible'));document.head.append(s)});
  async function connect(){if(!init)init=(async()=>{for(const n of ['app','auth','database'])await load('https://www.gstatic.com/firebasejs/10.14.1/firebase-'+n+'-compat.js');await load('../firebase-config.js');if(!firebase.apps.length)firebase.initializeApp(window.LOLA_FIREBASE);const a=firebase.auth();await new Promise((ok,fail)=>{const off=a.onAuthStateChanged(()=>{off();ok()},fail)});if(!a.currentUser)await a.signInAnonymously();return {uid:a.currentUser.uid,db:firebase.database()}})();return init}
@@ -64,13 +64,10 @@ window.LolaSalons = (()=>{
     let gone=!v||!same(v);
     console.info('[Lola nettoyage 1753] examen',code,{present:!!v,member:!!member(v),same:!!same(v),age:v?now-v.lastSeen:null,eligible:!!same(v)&&physicallyExpired(v,now)});
     if(!gone&&physicallyExpired(v,now)){
-     // Une valeur initiale null peut provenir du cache vide. Proposer null
-     // permet au serveur de comparer sa valeur et de relancer la transaction.
-     let calls=0;
-     const result=await ref.transaction(x=>{calls++;return x===null?null:same(x)&&x.created===v.created&&physicallyExpired(x,now)?null:undefined},undefined,false);
-     gone=result.committed&&result.snapshot.val()===null;
-     console.info('[Lola nettoyage 1753] transaction',code,{calls,committed:result.committed,gone});
-     if(gone){gone=!(await ref.get()).exists();console.info('[Lola nettoyage 1753] verification',code,{gone});}
+     if(!maintenanceLoad)maintenanceLoad=load(maintenanceURL).catch(e=>{maintenanceLoad=null;throw e});
+     await maintenanceLoad;
+     gone=await window.LolaNettoyage.removeExpired(db,ns,code,v,now);
+
     }
     if(gone&&old){const r=await base.child(code).transaction(x=>x===null?null:x.created===old.created&&x.role===old.role?null:undefined,undefined,false);console.info('[Lola nettoyage 1753] registre',code,{committed:r.committed});}
     // Les références des salons expirés depuis moins de 30 min sont conservées.
