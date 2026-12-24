@@ -11,20 +11,20 @@ window.LolaNettoyage=(()=>{
   const changes={[ns+'/'+code]:null,['indexNettoyageV1/'+ns+'/'+code]:null};
   for(const uid of [current.host,current.guest])if(uid)changes['registreSalonsV1/'+uid+'/'+ns+'/'+code]=null;
   await db.ref().update(changes);
-  console.info('[Lola maintenance 17543] suppression atomique',code);
+  console.info('[Lola maintenance 17544] suppression atomique',code);
   return true;
  }
  async function sweep(db,ns,now){
   const base=db.ref('indexNettoyageV1/'+ns), cursor=cursors[ns];
   let q=base.orderByValue().endAt(now-age-margin).limitToFirst(batch);
   if(cursor)q=q.startAfter(cursor.value,cursor.key);
-  console.info('[Lola maintenance 17543] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
+  console.info('[Lola maintenance 17544] requête',ns,{now,cutoff:now-age-margin,batch,cursor});
   const snap=await q.once('value'), entries=[];snap.forEach(c=>{entries.push({key:c.key,value:c.val()});});
   cursors[ns]=entries.length===batch?entries[entries.length-1]:null;
   for(const entry of entries){try{
    if(!/^[1-9][0-9]{5}$/.test(entry.key)||!Number.isFinite(entry.value))continue;
    const ref=db.ref(ns+'/'+entry.key),v=(await ref.get()).val();
-   console.info('[Lola maintenance 17543] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
+   console.info('[Lola maintenance 17544] candidat',entry.key,{present:!!v,same:!!v&&v.created===entry.value,eligible:eligible(v,now)});
    if(v&&v.created===entry.value){
     if(!eligible(v,now))continue;
     await removeExpired(db,ns,entry.key,v,now);
